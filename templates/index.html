@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CryptPulse — Local Security Utility</title>
+  <style>
+    :root {
+      --bg: #0c0f14;
+      --surface: #131720;
+      --surface-alt: #191f2c;
+      --border: #232a3b;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.14);
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.14);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.14);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .shell {
+      width: 100%;
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      background: rgba(12, 15, 20, 0.9);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 58px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 16px;
+      letter-spacing: -0.01em;
+    }
+
+    .brand svg { color: var(--accent); }
+
+    .engine-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      color: var(--text-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .engine-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    main {
+      flex: 1;
+      padding: 28px 0 48px;
+    }
+
+    .tabs {
+      display: inline-grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+      gap: 4px;
+      margin-bottom: 24px;
+      width: 100%;
+      max-width: 520px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 8px 14px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 0.16s ease, color 0.16s ease;
+    }
+
+    .tab-btn:hover { color: var(--text); }
+
+    .tab-btn[aria-selected="true"] {
+      background: var(--surface-alt);
+      color: var(--text);
+      box-shadow: inset 0 0 0 1px var(--border);
+    }
+
+    .panel {
+      display: none;
+      animation: fadeIn 0.18s ease;
+    }
+
+    .panel.active { display: block; }
+    .panel.stack.active { display: flex; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .stack { display: flex; flex-direction: column; gap: 16px; }
+    .panel:not(.active), .panel[hidden] { display: none; }
+
+    .label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 8px;
+      display: block;
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    input[type="text"], input[type="password"], textarea, select {
+      width: 100%;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 14px;
+      padding: 11px 14px;
+      transition: border-color 0.15s ease;
+    }
+
+    input[type="text"]:focus, input[type="password"]:focus, textarea:focus, select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .pw-input {
+      font-family: var(--mono);
+      font-size: 16px;
+      padding-right: 44px;
+    }
+
+    .icon-btn {
+      position: absolute;
+      right: 8px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 6px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .icon-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.05); }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 9px 15px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+    }
+
+    .btn:hover { border-color: #364159; background: #202838; }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #052e1f;
+      font-weight: 600;
+    }
+
+    .btn-primary:hover { background: #0ea572; border-color: #0ea572; }
+
+    .meter-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+
+    .badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+
+    .badge-weak { color: var(--danger); background: var(--danger-soft); border-color: rgba(239, 68, 68, 0.35); }
+    .badge-fair { color: var(--warn); background: var(--warn-soft); border-color: rgba(245, 158, 11, 0.35); }
+    .badge-strong { color: var(--accent); background: var(--accent-soft); border-color: rgba(16, 185, 129, 0.35); }
+
+    .meter-track {
+      height: 8px;
+      background: var(--surface-alt);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--danger);
+      transition: width 0.28s ease, background-color 0.28s ease;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .stat-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+
+    .stat-label { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; }
+    .stat-val { font-size: 20px; font-weight: 600; margin-top: 4px; color: var(--text); }
+
+    .alert-banner {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      background: var(--danger-soft);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+      padding: 12px 14px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .alert-banner.visible { display: flex; }
+
+    .split-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .checklist { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .check-item.pass { color: var(--text); }
+    .check-icon { flex-shrink: 0; margin-top: 2px; }
+    .check-icon.pass { color: var(--accent); }
+    .check-icon.fail { color: var(--danger); }
+
+    .tips-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+    .tips-list li {
+      font-size: 13px;
+      color: var(--text-muted);
+      padding-left: 12px;
+      border-left: 2px solid var(--border);
+    }
+
+    .gen-output {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      font-size: 18px;
+      word-break: break-all;
+      min-height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .toggles-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 11px 14px;
+      font-size: 13px;
+    }
+
+    .toggle-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .count-input {
+      width: 56px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 12px;
+      padding: 4px 6px;
+      text-align: center;
+    }
+
+    .count-input:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .switch {
+      width: 38px;
+      height: 22px;
+      border-radius: 999px;
+      background: #2b3347;
+      border: 1px solid var(--border);
+      position: relative;
+      cursor: pointer;
+      transition: background 0.18s ease;
+      flex-shrink: 0;
+    }
+
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #cbd5e1;
+      transition: transform 0.18s ease, background 0.18s ease;
+    }
+
+    .switch[aria-checked="true"] {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .switch[aria-checked="true"]::after {
+      transform: translateX(16px);
+      background: #052e1f;
+    }
+
+    .seg-control {
+      display: inline-grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .seg-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .seg-btn.active { background: var(--surface); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
+
+    textarea {
+      min-height: 124px;
+      resize: vertical;
+      font-family: var(--mono);
+      font-size: 13px;
+    }
+
+    .hint { font-size: 12px; color: var(--text-dim); margin-top: 5px; }
+
+    .freq-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+
+    .freq-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .freq-chart {
+      display: grid;
+      grid-template-columns: repeat(26, 1fr);
+      gap: 3px;
+      height: 110px;
+      align-items: end;
+    }
+
+    .freq-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      height: 100%;
+      justify-content: flex-end;
+      gap: 4px;
+      cursor: default;
+    }
+
+    .freq-bar {
+      width: 100%;
+      min-height: 2px;
+      background: var(--accent);
+      opacity: 0.78;
+      border-radius: 2px 2px 0 0;
+      transition: height 0.22s ease, opacity 0.15s ease;
+    }
+
+    .freq-col:hover .freq-bar { opacity: 1; }
+
+    .freq-lbl { font-size: 9px; color: var(--text-dim); font-family: var(--mono); }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 14px 0;
+      font-size: 12px;
+      color: var(--text-dim);
+      text-align: center;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 50;
+    }
+
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.error { border-left-color: var(--danger); }
+
+    @media (max-width: 760px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .split-2, .toggles-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="shell header-inner">
+      <div class="brand">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          <path d="M8 16h2l1.5-2.5L13 18l1.5-2H16"></path>
+        </svg>
+        <span>CryptPulse</span>
+      </div>
+      <div class="engine-pill">
+        <span class="engine-dot" aria-hidden="true"></span>
+        <span>Local C++ Engine</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="tabs" role="tablist" aria-label="CryptPulse Modules">
+      <button class="tab-btn" role="tab" id="tab-checker" aria-selected="true" data-tab="checker">Password Checker</button>
+      <button class="tab-btn" role="tab" id="tab-generator" aria-selected="false" data-tab="generator">Generator</button>
+      <button class="tab-btn" role="tab" id="tab-ciphers" aria-selected="false" data-tab="ciphers">Cipher Suite</button>
+    </div>
+
+    <!-- Tab 1: Password Checker -->
+    <section id="panel-checker" class="panel active stack" role="tabpanel" aria-labelledby="tab-checker">
+      <div class="card stack">
+        <div>
+          <label class="label" for="pw-input">Password or Passphrase</label>
+          <div class="input-wrap">
+            <input id="pw-input" class="pw-input" type="password" placeholder="Enter or paste a password to analyze (spaces & 64+ chars supported)..." autocomplete="off" spellcheck="false" />
+            <button id="pw-toggle" class="icon-btn" type="button" aria-label="Toggle password visibility">
+              <svg id="eye-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg id="eye-closed" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button id="pw-check-btn" class="btn btn-primary" type="button">Check Password</button>
+          <button id="pw-clear-btn" class="btn" type="button">Clear</button>
+        </div>
+
+        <div id="pw-alert" class="alert-banner" role="alert">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <span>Blocklist Match: This password appears in known compromised password lists and is rejected under NIST SP 800-63B-4.</span>
+        </div>
+
+        <div>
+          <div class="meter-head">
+            <span style="color:var(--text-muted)">Strength Rating</span>
+            <span id="pw-rating" class="badge badge-weak">Waiting</span>
+          </div>
+          <div class="meter-track"><div id="pw-meter" class="meter-fill"></div></div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card"><div class="stat-label">Score</div><div id="st-score" class="stat-val mono">—</div></div>
+          <div class="stat-card"><div class="stat-label">Entropy</div><div id="st-entropy" class="stat-val mono">—</div></div>
+          <div class="stat-card"><div class="stat-label">Est. Crack Time</div><div id="st-crack" class="stat-val mono">—</div></div>
+          <div class="stat-card"><div class="stat-label">Length</div><div id="st-length" class="stat-val mono">0</div></div>
+        </div>
+      </div>
+
+      <div class="split-2">
+        <div class="card">
+          <span class="label">NIST SP 800-63B-4 Compliance</span>
+          <ul id="nist-list" class="checklist"></ul>
+        </div>
+        <div class="card">
+          <span class="label">Guidance</span>
+          <ul id="pw-tips" class="tips-list">
+            <li>Enter a password above to evaluate entropy, pattern risks, and NIST SP 800-63B-4 alignment.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 2: Password Generator -->
+    <section id="panel-generator" class="panel stack" role="tabpanel" aria-labelledby="tab-generator" hidden>
+      <div class="card stack">
+        <div class="meter-head" style="margin-bottom:0">
+          <span class="label" style="margin-bottom:0">Generated Password</span>
+          <span id="gen-entropy" class="badge badge-strong mono">~0.0 bits</span>
+        </div>
+        <div class="gen-output">
+          <span id="gen-out" class="mono">Click Regenerate</span>
+        </div>
+        <div class="btn-row">
+          <button id="gen-copy" class="btn btn-primary" type="button">Copy</button>
+          <button id="gen-regen" class="btn" type="button">Regenerate</button>
+          <button id="gen-check" class="btn" type="button">Check Strength</button>
+        </div>
+      </div>
+
+      <div class="card stack">
+        <div>
+          <div class="meter-head">
+            <span class="label" style="margin-bottom:0">Length</span>
+            <span id="gen-len-badge" class="badge badge-strong mono">16</span>
+          </div>
+          <div class="slider-row">
+            <span class="mono" style="font-size:12px;color:var(--text-dim)">8</span>
+            <input id="gen-len" type="range" min="8" max="64" value="16" />
+            <span class="mono" style="font-size:12px;color:var(--text-dim)">64</span>
+          </div>
+        </div>
+
+        <div>
+          <div class="meter-head">
+            <span class="label" style="margin-bottom:0">Character Constraints (Min Count)</span>
+            <span id="gen-assigned" class="mono" style="font-size:12px;color:var(--text-muted)">Assigned: 4 / 16</span>
+          </div>
+          <div class="toggles-grid">
+            <div class="toggle-row"><span>Uppercase (A–Z)</span><div class="toggle-controls"><span style="font-size:11px;color:var(--text-dim)">Min</span><input class="count-input mono" type="number" min="1" max="64" value="1" data-min="minUpper" aria-label="Minimum uppercase" /><button class="switch" type="button" role="switch" aria-checked="true" data-opt="upper"></button></div></div>
+            <div class="toggle-row"><span>Lowercase (a–z)</span><div class="toggle-controls"><span style="font-size:11px;color:var(--text-dim)">Min</span><input class="count-input mono" type="number" min="1" max="64" value="1" data-min="minLower" aria-label="Minimum lowercase" /><button class="switch" type="button" role="switch" aria-checked="true" data-opt="lower"></button></div></div>
+            <div class="toggle-row"><span>Digits (0–9)</span><div class="toggle-controls"><span style="font-size:11px;color:var(--text-dim)">Min</span><input class="count-input mono" type="number" min="1" max="64" value="1" data-min="minDigits" aria-label="Minimum digits" /><button class="switch" type="button" role="switch" aria-checked="true" data-opt="digits"></button></div></div>
+            <div class="toggle-row"><span>Symbols (!@#$...)</span><div class="toggle-controls"><span style="font-size:11px;color:var(--text-dim)">Min</span><input class="count-input mono" type="number" min="1" max="64" value="1" data-min="minSymbols" aria-label="Minimum symbols" /><button class="switch" type="button" role="switch" aria-checked="true" data-opt="symbols"></button></div></div>
+            <div class="toggle-row" style="grid-column: 1 / -1;"><span>Exclude Ambiguous (0, O, l, 1, I)</span><button class="switch" type="button" role="switch" aria-checked="false" data-opt="excludeAmbiguous"></button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 3: Classical Cipher Suite -->
+    <section id="panel-ciphers" class="panel" role="tabpanel" aria-labelledby="tab-ciphers" hidden>
+      <div class="split-2">
+        <div class="card stack">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+            <div>
+              <span class="label" style="margin-bottom:4px">Mode</span>
+              <div class="seg-control">
+                <button class="seg-btn active" type="button" data-mode="encrypt">Encrypt</button>
+                <button class="seg-btn" type="button" data-mode="decrypt">Decrypt</button>
+              </div>
+            </div>
+            <div style="flex:1;min-width:160px">
+              <label class="label" for="c-algo">Cipher</label>
+              <select id="c-algo">
+                <option value="caesar">Caesar</option>
+                <option value="vigenere">Vigenère</option>
+                <option value="railfence">Rail Fence</option>
+                <option value="atbash">Atbash</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label id="c-key-label" class="label" for="c-key">Shift (1–25)</label>
+            <input id="c-key" class="mono" type="text" value="3" placeholder="Enter shift (1–25)" />
+            <div id="c-key-hint" class="hint">Integer shift applied to A–Z and a–z.</div>
+          </div>
+
+          <div>
+            <label class="label" for="c-in">Input Text</label>
+            <textarea id="c-in" placeholder="Enter plaintext or ciphertext..."></textarea>
+          </div>
+
+          <div class="btn-row">
+            <button id="c-run" class="btn btn-primary" type="button">Transform</button>
+            <button id="c-crack" class="btn" type="button">Auto-Crack (Caesar)</button>
+          </div>
+        </div>
+
+        <div class="card stack">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <span class="label" style="margin-bottom:0">Output</span>
+            <span id="c-crack-badge" class="badge badge-strong mono" style="display:none"></span>
+          </div>
+          <textarea id="c-out" readonly placeholder="Transformed output appears here..."></textarea>
+          <div class="btn-row">
+            <button id="c-copy" class="btn" type="button">Copy Output</button>
+            <button id="c-clear" class="btn" type="button">Clear</button>
+          </div>
+
+          <div class="freq-box">
+            <div class="freq-header">
+              <span>A–Z Letter Frequency</span>
+              <span id="freq-hover" class="mono">Hover a bar</span>
+            </div>
+            <div id="freq-chart" class="freq-chart"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>CryptPulse · Offline Analysis</footer>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const $$ = (s) => Array.from(document.querySelectorAll(s));
+
+    function showToast(msg, isError = false) {
+      const t = $("#toast");
+      t.textContent = msg;
+      t.className = "toast show" + (isError ? " error" : "");
+      clearTimeout(showToast._tid);
+      showToast._tid = setTimeout(() => t.classList.remove("show"), 2200);
+    }
+
+    async function postJson(url, body) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) throw new Error(data.error || "Request failed");
+      return data;
+    }
+
+    // Tabs & URL hash sync
+    const tabNames = ["checker", "generator", "ciphers"];
+    function activateTab(name, updateHash = true) {
+      if (!tabNames.includes(name)) name = "checker";
+      $$(".tab-btn").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === name ? "true" : "false"));
+      $$(".panel").forEach((p) => {
+        const isActive = p.id === `panel-${name}`;
+        p.classList.toggle("active", isActive);
+        p.hidden = !isActive;
+      });
+      if (updateHash && location.hash !== `#${name}`) history.replaceState(null, "", `#${name}`);
+    }
+
+    $$(".tab-btn").forEach((btn, idx) => {
+      btn.addEventListener("click", () => activateTab(btn.dataset.tab));
+      btn.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+          const next = (idx + (e.key === "ArrowRight" ? 1 : -1) + tabNames.length) % tabNames.length;
+          activateTab(tabNames[next]);
+          $(`#tab-${tabNames[next]}`).focus();
+        }
+      });
+    });
+    window.addEventListener("hashchange", () => activateTab(location.hash.slice(1), false));
+    activateTab(location.hash.slice(1) || "checker", false);
+
+    // Tab 1: Password Checker
+    const checkIcon = (ok) => ok
+      ? '<svg class="check-icon pass" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>'
+      : '<svg class="check-icon fail" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+
+    function renderCheckEmpty() {
+      $("#pw-alert").classList.remove("visible");
+      $("#pw-rating").textContent = "Waiting";
+      $("#pw-rating").className = "badge badge-weak";
+      $("#pw-meter").style.width = "0%";
+      $("#st-score").textContent = "—";
+      $("#st-entropy").textContent = "—";
+      $("#st-crack").textContent = "—";
+      $("#st-length").textContent = "0";
+      renderChecklist({});
+      $("#pw-tips").innerHTML = "<li>Enter a password above to evaluate entropy, pattern risks, and NIST SP 800-63B-4 alignment.</li>";
+    }
+
+    function renderChecklist(c) {
+      const items = [
+        [c.length15, "15+ chars for single-factor auth (8+ w/ MFA)"],
+        [c.maxLength64, "64+ chars & spaces supported without truncation"],
+        [c.notCommon, "Not in compromised password blocklist"],
+        [c.noPatterns, "No repeated chars, sequences, or keyboard walks"],
+        [c.variety, "Character class variety (entropy signal only)"],
+      ];
+      $("#nist-list").innerHTML = items.map(([ok, label]) =>
+        `<li class="check-item ${ok ? "pass" : ""}">${checkIcon(Boolean(ok))}<span>${label}</span></li>`
+      ).join("");
+    }
+
+    async function runCheck() {
+      const pw = $("#pw-input").value;
+      if (!pw) return renderCheckEmpty();
+      try {
+        const d = await postJson("/api/check", { password: pw });
+        $("#pw-alert").classList.toggle("visible", Boolean(d.inCommonList));
+        $("#pw-rating").textContent = d.rating;
+        const cls = d.score < 40 ? "badge-weak" : d.score < 65 ? "badge-fair" : "badge-strong";
+        $("#pw-rating").className = `badge ${cls}`;
+        $("#pw-meter").style.width = `${d.score}%`;
+        $("#pw-meter").style.background = d.score < 40 ? "var(--danger)" : d.score < 65 ? "var(--warn)" : "var(--accent)";
+        $("#st-score").textContent = `${d.score}/100`;
+        $("#st-entropy").textContent = `${d.entropy} bits`;
+        $("#st-crack").textContent = d.crackTime;
+        $("#st-length").textContent = String(d.length);
+        renderChecklist(d.checks || {});
+        $("#pw-tips").innerHTML = (d.feedback || []).map((t) => `<li>${t.replace(/</g, "&lt;")}</li>`).join("");
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    let checkTimer;
+    $("#pw-input").addEventListener("input", () => {
+      clearTimeout(checkTimer);
+      checkTimer = setTimeout(runCheck, 150);
+    });
+    $("#pw-check-btn").addEventListener("click", runCheck);
+    $("#pw-clear-btn").addEventListener("click", () => { $("#pw-input").value = ""; renderCheckEmpty(); $("#pw-input").focus(); });
+    $("#pw-toggle").addEventListener("click", () => {
+      const inp = $("#pw-input");
+      const show = inp.type === "password";
+      inp.type = show ? "text" : "password";
+      $("#eye-open").style.display = show ? "none" : "block";
+      $("#eye-closed").style.display = show ? "block" : "none";
+    });
+    renderCheckEmpty();
+
+    // Tab 2: Password Generator
+    const genState = {
+      length: 16, upper: true, lower: true, digits: true, symbols: true, excludeAmbiguous: false,
+      minUpper: 1, minLower: 1, minDigits: 1, minSymbols: 1,
+    };
+    const charOpts = ["upper", "lower", "digits", "symbols"];
+    const minMap = { upper: "minUpper", lower: "minLower", digits: "minDigits", symbols: "minSymbols" };
+
+    function updateEntropyEstimate() {
+      let pool = 0;
+      if (genState.upper) pool += genState.excludeAmbiguous ? 24 : 26;
+      if (genState.lower) pool += genState.excludeAmbiguous ? 25 : 26;
+      if (genState.digits) pool += genState.excludeAmbiguous ? 8 : 10;
+      if (genState.symbols) pool += 26;
+      const est = pool > 0 ? (genState.length * Math.log2(pool)).toFixed(1) : "0.0";
+      $("#gen-entropy").textContent = `~${est} bits`;
+    }
+
+    function updateAssignedBadge() {
+      const totalMin = charOpts.reduce((sum, k) => sum + (genState[k] ? genState[minMap[k]] : 0), 0);
+      $("#gen-assigned").textContent = `Assigned: ${totalMin} / ${genState.length}`;
+      return totalMin;
+    }
+
+    async function runGenerate() {
+      updateEntropyEstimate();
+      updateAssignedBadge();
+      try {
+        const d = await postJson("/api/generate", genState);
+        $("#gen-out").textContent = d.password;
+        $("#gen-entropy").textContent = `${d.entropy} bits`;
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    $("#gen-len").addEventListener("input", (e) => {
+      genState.length = Number(e.target.value);
+      $("#gen-len-badge").textContent = String(genState.length);
+      runGenerate();
+    });
+
+    $$(".switch").forEach((sw) => {
+      sw.addEventListener("click", () => {
+        const opt = sw.dataset.opt;
+        const next = !genState[opt];
+        if (!next && charOpts.includes(opt) && charOpts.filter((k) => genState[k]).length <= 1) {
+          showToast("At least one character set must stay enabled.", true);
+          return;
+        }
+        genState[opt] = next;
+        sw.setAttribute("aria-checked", String(next));
+        if (minMap[opt]) {
+          const inp = $(`[data-min="${minMap[opt]}"]`);
+          inp.disabled = !next;
+          genState[minMap[opt]] = next ? Math.max(1, Number(inp.value) || 1) : 0;
+        }
+        runGenerate();
+      });
+    });
+
+    $$(".count-input").forEach((inp) => {
+      inp.addEventListener("input", () => {
+        const val = Math.max(1, Math.min(64, Number(inp.value) || 1));
+        genState[inp.dataset.min] = val;
+        const totalMin = charOpts.reduce((sum, k) => sum + (genState[k] ? genState[minMap[k]] : 0), 0);
+        if (totalMin > genState.length && totalMin <= 64) {
+          genState.length = totalMin;
+          $("#gen-len").value = String(totalMin);
+          $("#gen-len-badge").textContent = String(totalMin);
+        }
+        runGenerate();
+      });
+    });
+
+    async function copyText(text, successMsg) {
+      if (!text) return false;
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(successMsg);
+        return true;
+      } catch {
+        showToast("Clipboard unavailable — copy manually.", true);
+        return false;
+      }
+    }
+
+    $("#gen-regen").addEventListener("click", runGenerate);
+    $("#gen-copy").addEventListener("click", async () => {
+      const ok = await copyText($("#gen-out").textContent, "Password copied to clipboard");
+      if (ok) {
+        $("#gen-copy").textContent = "Copied ✓";
+        setTimeout(() => ($("#gen-copy").textContent = "Copy"), 1500);
+      }
+    });
+    $("#gen-check").addEventListener("click", () => {
+      $("#pw-input").value = $("#gen-out").textContent;
+      activateTab("checker");
+      runCheck();
+    });
+    runGenerate();
+
+    // Tab 3: Cipher Suite
+    let cipherMode = "encrypt";
+    const keyMeta = {
+      caesar: { label: "Shift (1–25)", ph: "Enter shift (1–25)", hint: "Integer shift applied to A–Z and a–z.", def: "3", noKey: false },
+      vigenere: { label: "Alphabetic Keyword", ph: "e.g. PULSE", hint: "Non-alphabetic characters are preserved without advancing key.", def: "PULSE", noKey: false },
+      railfence: { label: "Rails (2–10)", ph: "Enter rails (2–10)", hint: "Zigzag transposition depth (minimum 2 rails).", def: "3", noKey: false },
+      atbash: { label: "Key (Not Required)", ph: "No key required", hint: "Symmetric A↔Z / a↔z substitution.", def: "", noKey: true },
+    };
+
+    function renderFreqChart(freqs = Array(26).fill(0)) {
+      const max = Math.max(12, ...freqs);
+      $("#freq-chart").innerHTML = freqs.map((pct, i) => {
+        const ch = String.fromCharCode(65 + i);
+        const h = Math.max(2, Math.round((pct / max) * 86));
+        return `<div class="freq-col" data-ch="${ch}" data-pct="${pct.toFixed(2)}"><div class="freq-bar" style="height:${h}px"></div><span class="freq-lbl">${ch}</span></div>`;
+      }).join("");
+      $$(".freq-col").forEach((col) => {
+        col.addEventListener("mouseenter", () => {
+          $("#freq-hover").textContent = `${col.dataset.ch}: ${col.dataset.pct}%`;
+        });
+      });
+    }
+    renderFreqChart();
+
+    $$(".seg-btn").forEach((b) => b.addEventListener("click", () => {
+      cipherMode = b.dataset.mode;
+      $$(".seg-btn").forEach((x) => x.classList.toggle("active", x === b));
+    }));
+
+    $("#c-algo").addEventListener("change", (e) => {
+      const m = keyMeta[e.target.value];
+      $("#c-key-label").textContent = m.label;
+      $("#c-key").placeholder = m.ph;
+      $("#c-key").value = m.def;
+      $("#c-key").disabled = m.noKey;
+      $("#c-key-hint").textContent = m.hint;
+      $("#c-crack").style.display = e.target.value === "caesar" ? "inline-flex" : "none";
+    });
+
+    $("#c-run").addEventListener("click", async () => {
+      $("#c-crack-badge").style.display = "none";
+      try {
+        const d = await postJson("/api/cipher", {
+          algorithm: $("#c-algo").value,
+          mode: cipherMode,
+          key: $("#c-key").value,
+          text: $("#c-in").value,
+        });
+        $("#c-out").value = d.result;
+        renderFreqChart(d.frequencies);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    $("#c-crack").addEventListener("click", async () => {
+      try {
+        const d = await postJson("/api/crack", { text: $("#c-in").value });
+        $("#c-out").value = d.plaintext;
+        $("#c-crack-badge").textContent = `Detected Shift: ${d.shift}`;
+        $("#c-crack-badge").style.display = "inline-block";
+        renderFreqChart(d.frequencies);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    $("#c-copy").addEventListener("click", () => copyText($("#c-out").value, "Output copied to clipboard"));
+
+    $("#c-clear").addEventListener("click", () => {
+      $("#c-in").value = "";
+      $("#c-out").value = "";
+      $("#c-crack-badge").style.display = "none";
+      renderFreqChart();
+    });
+  </script>
+</body>
+</html>
+

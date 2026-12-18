@@ -1,0 +1,22 @@
+name: Build Linux Backend
+on:
+  push:
+    branches: [main]
+    paths: ["backend/cryptpulse.cpp"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: g++ -std=c++17 -O2 -Wall -static backend/cryptpulse.cpp -o backend/cryptpulse && chmod +x backend/cryptpulse
+      - run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add backend/cryptpulse
+          git diff --staged --quiet || git commit -m "Build Linux binary"
+          git push
+
